@@ -1,0 +1,453 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model addresses {
+  id                    BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id               BigInt    @db.UnsignedBigInt
+  label                 String?   @db.VarChar(255)
+  street_address        String    @db.VarChar(255)
+  apartment             String?   @db.VarChar(255)
+  city                  String    @db.VarChar(255)
+  state                 String?   @db.VarChar(255)
+  postal_code           String    @db.VarChar(255)
+  delivery_instructions String?   @db.Text
+  is_default            Boolean   @default(false)
+  latitude              Decimal?  @db.Decimal(10, 8)
+  longitude             Decimal?  @db.Decimal(11, 8)
+  created_at            DateTime? @db.Timestamp(0)
+  updated_at            DateTime? @db.Timestamp(0)
+  users                 users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "addresses_user_id_foreign")
+  orders                orders[]
+
+  @@index([user_id], map: "addresses_user_id_foreign")
+}
+
+model cache {
+  key        String @id @db.VarChar(255)
+  value      String @db.MediumText
+  expiration Int
+}
+
+model cache_locks {
+  key        String @id @db.VarChar(255)
+  owner      String @db.VarChar(255)
+  expiration Int
+}
+
+model cart_item_customizations {
+  id                      BigInt                @id @default(autoincrement()) @db.UnsignedBigInt
+  cart_item_id            BigInt                @db.UnsignedBigInt
+  customization_option_id BigInt                @db.UnsignedBigInt
+  customization_value_id  BigInt                @db.UnsignedBigInt
+  created_at              DateTime?             @db.Timestamp(0)
+  updated_at              DateTime?             @db.Timestamp(0)
+  cart_items              cart_items            @relation(fields: [cart_item_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "cart_item_customizations_cart_item_id_foreign")
+  customization_options   customization_options @relation(fields: [customization_option_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "cart_item_customizations_customization_option_id_foreign")
+  customization_values    customization_values  @relation(fields: [customization_value_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "cart_item_customizations_customization_value_id_foreign")
+
+  @@index([cart_item_id], map: "cart_item_customizations_cart_item_id_foreign")
+  @@index([customization_option_id], map: "cart_item_customizations_customization_option_id_foreign")
+  @@index([customization_value_id], map: "cart_item_customizations_customization_value_id_foreign")
+}
+
+model cart_items {
+  id                       BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id                  BigInt                     @db.UnsignedBigInt
+  product_id               BigInt                     @db.UnsignedBigInt
+  size_id                  BigInt?                    @db.UnsignedBigInt
+  quantity                 Int                        @default(1)
+  special_instructions     String?                    @db.Text
+  created_at               DateTime?                  @db.Timestamp(0)
+  updated_at               DateTime?                  @db.Timestamp(0)
+  cart_item_customizations cart_item_customizations[]
+  products                 products                   @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "cart_items_product_id_foreign")
+  sizes                    sizes?                     @relation(fields: [size_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "cart_items_size_id_foreign")
+  users                    users                      @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "cart_items_user_id_foreign")
+
+  @@index([product_id], map: "cart_items_product_id_foreign")
+  @@index([size_id], map: "cart_items_size_id_foreign")
+  @@index([user_id], map: "cart_items_user_id_foreign")
+}
+
+model categories {
+  id          BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  name        String     @db.VarChar(255)
+  slug        String     @unique(map: "categories_slug_unique") @db.VarChar(255)
+  description String?    @db.Text
+  is_active   Boolean    @default(true)
+  order       Int        @default(0)
+  created_at  DateTime?  @db.Timestamp(0)
+  updated_at  DateTime?  @db.Timestamp(0)
+  products    products[]
+}
+
+model customization_options {
+  id                           BigInt                         @id @default(autoincrement()) @db.UnsignedBigInt
+  name                         String                         @db.VarChar(255)
+  type                         String                         @db.VarChar(255)
+  is_required                  Boolean                        @default(false)
+  order                        Int                            @default(0)
+  created_at                   DateTime?                      @db.Timestamp(0)
+  updated_at                   DateTime?                      @db.Timestamp(0)
+  cart_item_customizations     cart_item_customizations[]
+  customization_values         customization_values[]
+  order_item_customizations    order_item_customizations[]
+  product_customization_option product_customization_option[]
+}
+
+model customization_values {
+  id                        BigInt                      @id @default(autoincrement()) @db.UnsignedBigInt
+  customization_option_id   BigInt                      @db.UnsignedBigInt
+  name                      String                      @db.VarChar(255)
+  price_modifier            Decimal                     @default(0.00) @db.Decimal(8, 2)
+  order                     Int                         @default(0)
+  created_at                DateTime?                   @db.Timestamp(0)
+  updated_at                DateTime?                   @db.Timestamp(0)
+  cart_item_customizations  cart_item_customizations[]
+  customization_options     customization_options       @relation(fields: [customization_option_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "customization_values_customization_option_id_foreign")
+  order_item_customizations order_item_customizations[]
+
+  @@index([customization_option_id], map: "customization_values_customization_option_id_foreign")
+}
+
+model failed_jobs {
+  id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  uuid       String   @unique(map: "failed_jobs_uuid_unique") @db.VarChar(255)
+  connection String   @db.Text
+  queue      String   @db.Text
+  payload    String   @db.LongText
+  exception  String   @db.LongText
+  failed_at  DateTime @default(now()) @db.Timestamp(0)
+}
+
+model favorites {
+  id         BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id    BigInt    @db.UnsignedBigInt
+  product_id BigInt    @db.UnsignedBigInt
+  created_at DateTime? @db.Timestamp(0)
+  updated_at DateTime? @db.Timestamp(0)
+  products   products  @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "favorites_product_id_foreign")
+  users      users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "favorites_user_id_foreign")
+
+  @@unique([user_id, product_id], map: "favorites_user_id_product_id_unique")
+  @@index([product_id], map: "favorites_product_id_foreign")
+}
+
+model job_batches {
+  id             String  @id @db.VarChar(255)
+  name           String  @db.VarChar(255)
+  total_jobs     Int
+  pending_jobs   Int
+  failed_jobs    Int
+  failed_job_ids String  @db.LongText
+  options        String? @db.MediumText
+  cancelled_at   Int?
+  created_at     Int
+  finished_at    Int?
+}
+
+model jobs {
+  id           BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  queue        String @db.VarChar(255)
+  payload      String @db.LongText
+  attempts     Int    @db.UnsignedTinyInt
+  reserved_at  Int?   @db.UnsignedInt
+  available_at Int    @db.UnsignedInt
+  created_at   Int    @db.UnsignedInt
+
+  @@index([queue], map: "jobs_queue_index")
+}
+
+model media {
+  id                    BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  model_type            String    @db.VarChar(255)
+  model_id              BigInt    @db.UnsignedBigInt
+  uuid                  String?   @unique(map: "media_uuid_unique") @db.Char(36)
+  collection_name       String    @db.VarChar(255)
+  name                  String    @db.VarChar(255)
+  file_name             String    @db.VarChar(255)
+  mime_type             String?   @db.VarChar(255)
+  disk                  String    @db.VarChar(255)
+  conversions_disk      String?   @db.VarChar(255)
+  size                  BigInt    @db.UnsignedBigInt
+  manipulations         String    @db.LongText
+  custom_properties     String    @db.LongText
+  generated_conversions String    @db.LongText
+  responsive_images     String    @db.LongText
+  order_column          Int?      @db.UnsignedInt
+  created_at            DateTime? @db.Timestamp(0)
+  updated_at            DateTime? @db.Timestamp(0)
+
+  @@index([model_type, model_id], map: "media_model_type_model_id_index")
+  @@index([order_column], map: "media_order_column_index")
+}
+
+model migrations {
+  id        Int    @id @default(autoincrement()) @db.UnsignedInt
+  migration String @db.VarChar(255)
+  batch     Int
+}
+
+model notifications {
+  id         BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id    BigInt    @db.UnsignedBigInt
+  type       String    @db.VarChar(255)
+  title      String    @db.VarChar(255)
+  message    String    @db.Text
+  data       String?   @db.LongText
+  read_at    DateTime? @db.Timestamp(0)
+  created_at DateTime? @db.Timestamp(0)
+  updated_at DateTime? @db.Timestamp(0)
+  users      users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "notifications_user_id_foreign")
+
+  @@index([user_id], map: "notifications_user_id_foreign")
+}
+
+model order_item_customizations {
+  id                      BigInt                @id @default(autoincrement()) @db.UnsignedBigInt
+  order_item_id           BigInt                @db.UnsignedBigInt
+  customization_option_id BigInt                @db.UnsignedBigInt
+  customization_value_id  BigInt                @db.UnsignedBigInt
+  price_modifier          Decimal               @default(0.00) @db.Decimal(8, 2)
+  created_at              DateTime?             @db.Timestamp(0)
+  updated_at              DateTime?             @db.Timestamp(0)
+  customization_options   customization_options @relation(fields: [customization_option_id], references: [id], onUpdate: Restrict, map: "order_item_customizations_customization_option_id_foreign")
+  customization_values    customization_values  @relation(fields: [customization_value_id], references: [id], onUpdate: Restrict, map: "order_item_customizations_customization_value_id_foreign")
+  order_items             order_items           @relation(fields: [order_item_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "order_item_customizations_order_item_id_foreign")
+
+  @@index([customization_option_id], map: "order_item_customizations_customization_option_id_foreign")
+  @@index([customization_value_id], map: "order_item_customizations_customization_value_id_foreign")
+  @@index([order_item_id], map: "order_item_customizations_order_item_id_foreign")
+}
+
+model order_items {
+  id                        BigInt                      @id @default(autoincrement()) @db.UnsignedBigInt
+  order_id                  BigInt                      @db.UnsignedBigInt
+  product_id                BigInt                      @db.UnsignedBigInt
+  size_id                   BigInt?                     @db.UnsignedBigInt
+  quantity                  Int
+  unit_price                Decimal                     @db.Decimal(8, 2)
+  total_price               Decimal                     @db.Decimal(10, 2)
+  special_instructions      String?                     @db.Text
+  created_at                DateTime?                   @db.Timestamp(0)
+  updated_at                DateTime?                   @db.Timestamp(0)
+  order_item_customizations order_item_customizations[]
+  orders                    orders                      @relation(fields: [order_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "order_items_order_id_foreign")
+  products                  products                    @relation(fields: [product_id], references: [id], onUpdate: Restrict, map: "order_items_product_id_foreign")
+  sizes                     sizes?                      @relation(fields: [size_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "order_items_size_id_foreign")
+
+  @@index([order_id], map: "order_items_order_id_foreign")
+  @@index([product_id], map: "order_items_product_id_foreign")
+  @@index([size_id], map: "order_items_size_id_foreign")
+}
+
+model orders {
+  id            BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
+  order_number  String        @unique(map: "orders_order_number_unique") @db.VarChar(255)
+  user_id       BigInt        @db.UnsignedBigInt
+  address_id    BigInt?       @db.UnsignedBigInt
+  type          orders_type   @default(pickup)
+  status        orders_status @default(pending)
+  subtotal      Decimal       @db.Decimal(10, 2)
+  delivery_fee  Decimal       @default(0.00) @db.Decimal(8, 2)
+  tax           Decimal       @default(0.00) @db.Decimal(8, 2)
+  discount      Decimal       @default(0.00) @db.Decimal(8, 2)
+  total         Decimal       @db.Decimal(10, 2)
+  notes         String?       @db.Text
+  scheduled_for DateTime?     @db.Timestamp(0)
+  confirmed_at  DateTime?     @db.Timestamp(0)
+  completed_at  DateTime?     @db.Timestamp(0)
+  created_at    DateTime?     @db.Timestamp(0)
+  updated_at    DateTime?     @db.Timestamp(0)
+  order_items   order_items[]
+  addresses     addresses?    @relation(fields: [address_id], references: [id], onUpdate: Restrict, map: "orders_address_id_foreign")
+  users         users         @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "orders_user_id_foreign")
+  payments      payments[]
+  reviews       reviews[]
+
+  @@index([address_id], map: "orders_address_id_foreign")
+  @@index([user_id], map: "orders_user_id_foreign")
+}
+
+model password_reset_tokens {
+  email      String    @id @db.VarChar(255)
+  token      String    @db.VarChar(255)
+  created_at DateTime? @db.Timestamp(0)
+}
+
+model payment_methods {
+  id         BigInt               @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id    BigInt               @db.UnsignedBigInt
+  type       payment_methods_type
+  last_four  String?              @db.VarChar(255)
+  brand      String?              @db.VarChar(255)
+  is_default Boolean              @default(false)
+  created_at DateTime?            @db.Timestamp(0)
+  updated_at DateTime?            @db.Timestamp(0)
+  users      users                @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "payment_methods_user_id_foreign")
+  payments   payments[]
+
+  @@index([user_id], map: "payment_methods_user_id_foreign")
+}
+
+model payments {
+  id                BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  order_id          BigInt           @db.UnsignedBigInt
+  payment_method_id BigInt?          @db.UnsignedBigInt
+  amount            Decimal          @db.Decimal(10, 2)
+  status            payments_status  @default(pending)
+  transaction_id    String?          @db.VarChar(255)
+  notes             String?          @db.Text
+  paid_at           DateTime?        @db.Timestamp(0)
+  created_at        DateTime?        @db.Timestamp(0)
+  updated_at        DateTime?        @db.Timestamp(0)
+  orders            orders           @relation(fields: [order_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "payments_order_id_foreign")
+  payment_methods   payment_methods? @relation(fields: [payment_method_id], references: [id], onUpdate: Restrict, map: "payments_payment_method_id_foreign")
+
+  @@index([order_id], map: "payments_order_id_foreign")
+  @@index([payment_method_id], map: "payments_payment_method_id_foreign")
+}
+
+model personal_access_tokens {
+  id             BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  tokenable_type String    @db.VarChar(255)
+  tokenable_id   BigInt    @db.UnsignedBigInt
+  name           String    @db.Text
+  token          String    @unique(map: "personal_access_tokens_token_unique") @db.VarChar(64)
+  abilities      String?   @db.Text
+  last_used_at   DateTime? @db.Timestamp(0)
+  expires_at     DateTime? @db.Timestamp(0)
+  created_at     DateTime? @db.Timestamp(0)
+  updated_at     DateTime? @db.Timestamp(0)
+
+  @@index([expires_at], map: "personal_access_tokens_expires_at_index")
+  @@index([tokenable_type, tokenable_id], map: "personal_access_tokens_tokenable_type_tokenable_id_index")
+}
+
+model product_customization_option {
+  product_id              BigInt                @db.UnsignedBigInt
+  customization_option_id BigInt                @db.UnsignedBigInt
+  customization_options   customization_options @relation(fields: [customization_option_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "product_customization_option_customization_option_id_foreign")
+  products                products              @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "product_customization_option_product_id_foreign")
+
+  @@id([product_id, customization_option_id])
+  @@index([customization_option_id], map: "product_customization_option_customization_option_id_foreign")
+}
+
+model products {
+  id                           BigInt                         @id @default(autoincrement()) @db.UnsignedBigInt
+  category_id                  BigInt                         @db.UnsignedBigInt
+  name                         String                         @db.VarChar(255)
+  slug                         String                         @unique(map: "products_slug_unique") @db.VarChar(255)
+  description                  String?                        @db.Text
+  base_price                   Decimal                        @db.Decimal(8, 2)
+  is_available                 Boolean                        @default(true)
+  is_featured                  Boolean                        @default(false)
+  preparation_time             Int?
+  created_at                   DateTime?                      @db.Timestamp(0)
+  updated_at                   DateTime?                      @db.Timestamp(0)
+  cart_items                   cart_items[]
+  favorites                    favorites[]
+  order_items                  order_items[]
+  product_customization_option product_customization_option[]
+  categories                   categories                     @relation(fields: [category_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "products_category_id_foreign")
+  reviews                      reviews[]
+
+  @@index([category_id], map: "products_category_id_foreign")
+}
+
+model reviews {
+  id         BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id    BigInt    @db.UnsignedBigInt
+  product_id BigInt    @db.UnsignedBigInt
+  order_id   BigInt?   @db.UnsignedBigInt
+  rating     Int       @db.TinyInt
+  comment    String?   @db.Text
+  created_at DateTime? @db.Timestamp(0)
+  updated_at DateTime? @db.Timestamp(0)
+  orders     orders?   @relation(fields: [order_id], references: [id], onUpdate: Restrict, map: "reviews_order_id_foreign")
+  products   products  @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "reviews_product_id_foreign")
+  users      users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "reviews_user_id_foreign")
+
+  @@unique([user_id, product_id, order_id], map: "reviews_user_id_product_id_order_id_unique")
+  @@index([order_id], map: "reviews_order_id_foreign")
+  @@index([product_id], map: "reviews_product_id_foreign")
+}
+
+model sessions {
+  id            String  @id @db.VarChar(255)
+  user_id       BigInt? @db.UnsignedBigInt
+  ip_address    String? @db.VarChar(45)
+  user_agent    String? @db.Text
+  payload       String  @db.LongText
+  last_activity Int
+
+  @@index([last_activity], map: "sessions_last_activity_index")
+  @@index([user_id], map: "sessions_user_id_index")
+}
+
+model sizes {
+  id             BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
+  name           String        @db.VarChar(255)
+  abbreviation   String        @db.VarChar(255)
+  price_modifier Decimal       @default(0.00) @db.Decimal(8, 2)
+  order          Int           @default(0)
+  created_at     DateTime?     @db.Timestamp(0)
+  updated_at     DateTime?     @db.Timestamp(0)
+  cart_items     cart_items[]
+  order_items    order_items[]
+}
+
+model users {
+  id                BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  name              String            @db.VarChar(255)
+  email             String            @unique(map: "users_email_unique") @db.VarChar(255)
+  email_verified_at DateTime?         @db.Timestamp(0)
+  password          String            @db.VarChar(255)
+  phone             String?           @db.VarChar(255)
+  created_at        DateTime?         @db.Timestamp(0)
+  updated_at        DateTime?         @db.Timestamp(0)
+  addresses         addresses[]
+  cart_items        cart_items[]
+  favorites         favorites[]
+  notifications     notifications[]
+  orders            orders[]
+  payment_methods   payment_methods[]
+  reviews           reviews[]
+}
+
+enum payment_methods_type {
+  card
+  cash
+  digital_wallet
+}
+
+enum orders_type {
+  pickup
+  delivery
+}
+
+enum payments_status {
+  pending
+  processing
+  completed
+  failed
+  refunded
+}
+
+enum orders_status {
+  pending
+  confirmed
+  preparing
+  ready
+  out_for_delivery
+  completed
+  cancelled
+}
